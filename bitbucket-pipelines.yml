@@ -1,0 +1,32 @@
+image: atlassian/default-image:4
+
+pipelines:
+  branches:
+    main:
+      - step:
+          name: Build & Deploy to ECS
+          services:
+            - docker
+          script:
+            # Install AWS CLI v2
+            - apt-get update && apt-get install -y unzip curl
+            - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+            - unzip awscliv2.zip && ./aws/install
+
+            # Authenticate Docker to AWS ECR
+            - aws ecr get-login-password --region $AWS_DEFAULT_REGION               | docker login --username AWS --password-stdin $ECR_REPO
+
+            # Build Docker image
+            - docker build -t my-node-app .
+
+            # Tag image with commit hash
+            - IMAGE_TAG=${BITBUCKET_COMMIT:0:7}
+            - docker tag my-node-app:latest $ECR_REPO:$IMAGE_TAG
+            - docker tag my-node-app:latest $ECR_REPO:latest
+
+            # Push image to ECR
+            - docker push $ECR_REPO:$IMAGE_TAG
+            - docker push $ECR_REPO:latest
+
+            # Update ECS service with new image
+            - aws ecs update-service                 --cluster $ECS_CLUSTER                 --service $ECS_SERVICE                 --force-new-deployment
