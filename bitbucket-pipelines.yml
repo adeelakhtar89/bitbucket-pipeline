@@ -1,32 +1,30 @@
-image: atlassian/default-image:4
+image: atlassian/default-image:2
 
 pipelines:
-  branches:
-    main:
-      - step:
-          name: Build & Deploy to ECS
-          services:
-            - docker
-          script:
-            # Install AWS CLI v2
-            - apt-get update && apt-get install -y unzip curl
-            - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-            - unzip awscliv2.zip && ./aws/install
+  default:
+    - step:
+        name: Build and Deploy to ECS
+        services:
+          - docker
+        script:
+          # Install AWS CLI
+          - apt-get update && apt-get install -y awscli
 
-            # Authenticate Docker to AWS ECR
-            - aws ecr get-login-password --region $AWS_DEFAULT_REGION               | docker login --username AWS --password-stdin $ECR_REPO
+          # Authenticate Docker to ECR
+          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
-            # Build Docker image
-            - docker build -t my-node-app .
+          # Build Docker image
+          - docker build -t my-node-app .
 
-            # Tag image with commit hash
-            - IMAGE_TAG=${BITBUCKET_COMMIT:0:7}
-            - docker tag my-node-app:latest $ECR_REPO:$IMAGE_TAG
-            - docker tag my-node-app:latest $ECR_REPO:latest
+          # Tag image
+          - docker tag my-node-app:latest public.ecr.aws/w5p7t8r2/my-node-app:latest
 
-            # Push image to ECR
-            - docker push $ECR_REPO:$IMAGE_TAG
-            - docker push $ECR_REPO:latest
+          # Push image
+          - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
 
-            # Update ECS service with new image
-            - aws ecs update-service                 --cluster $ECS_CLUSTER                 --service $ECS_SERVICE                 --force-new-deployment
+          # Update ECS service (forces new deployment with latest image)
+          - aws ecs update-service \
+              --cluster demo-cluster \
+              --service my-node-task-service-unacxwks  \
+              --force-new-deployment \
+              --region us-east-1
