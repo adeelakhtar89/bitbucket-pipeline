@@ -24,7 +24,7 @@ pipelines:
 
           # Update ECS service (forces new deployment with latest image)
           - aws ecs update-service \
-              --cluster demo-cluster \
-              --service my-node-task-service-unacxwks  \
+              --cluster $ECS_CLUSTER \
+              --service $ECS_SERVICE  \
               --force-new-deployment \
-              --region us-east-1
+              --region $AWS_DEFAULT_REGION
