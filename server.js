@@ -3,7 +3,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.get("/", (req, res) => {
-  res.send("Hello from Node.js running on ECS via Bitbucket Pipeline!");
+  res.send("This is adeel akhtar");
 });
 
 app.listen(PORT, () => {
