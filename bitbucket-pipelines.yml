@@ -23,8 +23,4 @@ pipelines:
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
 
           # Update ECS service (forces new deployment with latest image)
-          - aws ecs update-service \
-              --cluster $ECS_CLUSTER \
-              --service $ECS_SERVICE  \
-              --force-new-deployment \
-              --region $AWS_DEFAULT_REGION
+          - aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE --force-new-deployment --region $AWS_DEFAULT_REGION
