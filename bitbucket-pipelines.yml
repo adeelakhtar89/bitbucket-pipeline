@@ -24,7 +24,7 @@ pipelines:
             - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
 
             # Build Docker image with commit hash tag
-            - docker build -t my-node-app:$BITBUCKET_COMMIT .
+            - docker build -t adeel-repo:$BITBUCKET_COMMIT .
 
             # Tag images for ECR
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
