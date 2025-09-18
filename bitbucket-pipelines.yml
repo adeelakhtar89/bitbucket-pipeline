@@ -27,8 +27,14 @@ pipelines:
     - step:
           name: Deploy to EC2
           script:
+            # Install SSH client (includes ssh-keyscan) and unzip for aws-cli
+            - apt-get update && apt-get install -y openssh-client unzip curl
+
             # Setup SSH key
-          
+            - mkdir -p ~/.ssh
+            - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
+            - chmod 600 ~/.ssh/id_rsa
+            - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
 
             # Deploy on remote EC2
             - |
