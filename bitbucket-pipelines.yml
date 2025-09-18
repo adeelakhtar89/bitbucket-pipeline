@@ -1,54 +1,57 @@
-image: amazon/aws-cli:2.13.14
+image: atlassian/default-image:3
 
 pipelines:
-  default:
-    - step:
-        name: Build and Deploy to ECS
-        services:
-          - docker
-        script:
-          # Install AWS CLI
-          - apt-get update && apt-get install -y awscli
+  branches:
+    main:
+      - step:
+          name: Build & Push to ECR
+          services:
+            - docker
+          script:
+            # Install necessary tools: AWS CLI v2, unzip, curl
+            - apt-get update && apt-get install -y unzip curl
+            - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+            - unzip awscliv2.zip
+            - ./aws/install --update
 
-          # Authenticate Docker to ECR
-          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+            # Configure AWS credentials from Bitbucket repo variables
+            - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
+            - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
+            - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
+            - export AWS_ACCOUNT_ID=$AWS_ACCOUNT_ID
 
-          # Build Docker image
-          - docker build -t my-node-app .
+            # Login to ECR
+            - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
 
-          # Tag image
-          - docker tag my-node-app:latest public.ecr.aws/w5p7t8r2/my-node-app:latest
+            # Build Docker image with commit hash tag
+            - docker build -t my-node-app:$BITBUCKET_COMMIT .
 
-          # Push image
-          - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
+            # Tag images for ECR
+            - docker tag my-node-app:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+            - docker tag my-node-app:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:latest
 
-          # Update ECS service (forces new deployment with latest image)
-          # - aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE --force-new-deployment --region $AWS_DEFAULT_REGION
-    - step:
+            # Push images to ECR
+            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:latest
+
+      - step:
           name: Deploy to EC2
           script:
-            - apt-get update && apt-get install -y openssh-client
-
-            # Install SSH client (includes ssh-keyscan) and unzip for aws-cli
+            # Install SSH client for ssh-keyscan
             - apt-get update && apt-get install -y openssh-client unzip curl
 
             # Setup SSH key
             - mkdir -p ~/.ssh
             - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
             - chmod 600 ~/.ssh/id_rsa
+
+            # Add EC2 host to known_hosts
             - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
 
             # Deploy on remote EC2
             - |
               ssh $EC2_USER@$EC2_HOST << 'EOF'
                 set -e
-
-                # AWS CLI v2 install (if not already installed)
-                if ! command -v aws &> /dev/null; then
-                  curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-                  unzip awscliv2.zip
-                  sudo ./aws/install --update
-                fi
 
                 # Login to ECR
                 aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
