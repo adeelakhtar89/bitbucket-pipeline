@@ -27,6 +27,8 @@ pipelines:
     - step:
           name: Deploy to EC2
           script:
+            - apt-get update && apt-get install -y openssh-client
+
             # Install SSH client (includes ssh-keyscan) and unzip for aws-cli
             - apt-get update && apt-get install -y openssh-client unzip curl
 
