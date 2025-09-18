@@ -23,4 +23,40 @@ pipelines:
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
 
           # Update ECS service (forces new deployment with latest image)
-          - aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE --force-new-deployment --region $AWS_DEFAULT_REGION
+          # - aws ecs update-service --cluster $ECS_CLUSTER --service $ECS_SERVICE --force-new-deployment --region $AWS_DEFAULT_REGION
+    - step:
+          name: Deploy to EC2
+          script:
+            # Setup SSH key
+            - mkdir -p ~/.ssh
+            - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
+            - chmod 600 ~/.ssh/id_rsa
+            - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
+
+            # Deploy on remote EC2
+            - |
+              ssh $EC2_USER@$EC2_HOST << 'EOF'
+                set -e
+
+                # AWS CLI v2 install (if not already installed)
+                if ! command -v aws &> /dev/null; then
+                  curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
+                  unzip awscliv2.zip
+                  sudo ./aws/install --update
+                fi
+
+                # Login to ECR
+                aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+
+                # Remove old container if exists
+                docker rm -f node-app || true
+
+                # Pull latest image
+                docker pull $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+
+                # Run container
+                docker run -d --name node-app --pull always --restart unless-stopped \
+                  -p 80:3000 \
+                  -e NODE_ENV=production \
+                  $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+              EOF
