@@ -27,12 +27,12 @@ pipelines:
             - docker build -t my-node-app:$BITBUCKET_COMMIT .
 
             # Tag images for ECR
-            - docker tag my-node-app:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
-            - docker tag my-node-app:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:latest
+            - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
+            - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
             # Push images to ECR
-            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
-            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:latest
+            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
+            - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
       - step:
           name: Deploy to EC2
