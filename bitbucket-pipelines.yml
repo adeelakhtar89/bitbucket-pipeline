@@ -12,11 +12,15 @@ pipelines:
             - apk add --no-cache bash curl unzip
 
             # Install AWS CLI v2
+            # Install AWS CLI v2 in docker:24.0.5
+            - apk add --no-cache bash curl unzip python3 py3-pip
             - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
             - unzip awscliv2.zip
             - ./aws/install
             - export PATH=$PATH:/usr/local/bin
+            - which aws
             - aws --version
+
 
             # Export AWS credentials
             - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
@@ -83,3 +87,6 @@ pipelines:
                   -e NODE_ENV=production \
                   $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
               EOF
+
+
+
