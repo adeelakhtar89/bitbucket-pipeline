@@ -1,4 +1,4 @@
-image: docker:24.0.5  # Docker CLI + daemon
+image: ubuntu:22.04
 
 pipelines:
   branches:
@@ -8,12 +8,13 @@ pipelines:
           services:
             - docker
           script:
-            # Install bash, curl, unzip for AWS CLI
-            - apk add --no-cache bash curl unzip
+            # Install Docker CLI, bash, curl, unzip, python3
+            - apt-get update && apt-get install -y docker.io curl unzip python3 python3-pip bash
+
+            # Verify Docker
+            - docker --version
 
             # Install AWS CLI v2
-            # Install AWS CLI v2 in docker:24.0.5
-            - apk add --no-cache bash curl unzip python3 py3-pip
             - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
             - unzip awscliv2.zip
             - ./aws/install
@@ -21,8 +22,7 @@ pipelines:
             - which aws
             - aws --version
 
-
-            # Export AWS credentials
+            # Export AWS credentials from Bitbucket repo variables
             - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
             - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
             - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
@@ -39,7 +39,7 @@ pipelines:
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
-            # Push Docker image to ECR
+            # Push Docker image to private ECR
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
@@ -47,7 +47,7 @@ pipelines:
           name: Deploy to EC2
           script:
             # Install SSH client & netcat
-            - apk add --no-cache openssh-client bash curl netcat
+            - apt-get update && apt-get install -y openssh-client netcat
 
             # Debug EC2 host
             - echo "EC2_HOST='$EC2_HOST'"
@@ -87,6 +87,3 @@ pipelines:
                   -e NODE_ENV=production \
                   $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
               EOF
-
-
-
