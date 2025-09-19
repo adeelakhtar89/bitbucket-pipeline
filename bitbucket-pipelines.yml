@@ -1,5 +1,4 @@
-image: mesosphere/aws-cli-docker:latest
-
+image: docker:24.0.5  # Docker CLI + daemon
 
 pipelines:
   branches:
@@ -19,7 +18,7 @@ pipelines:
             - export PATH=$PATH:/usr/local/bin
             - aws --version
 
-            # Export AWS credentials from Bitbucket repo variables
+            # Export AWS credentials
             - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
             - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
             - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
@@ -36,7 +35,7 @@ pipelines:
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
-            # Push Docker image to private ECR
+            # Push Docker image to ECR
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
