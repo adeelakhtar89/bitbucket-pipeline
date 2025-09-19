@@ -4,14 +4,15 @@ pipelines:
   branches:
     main:
       - step:
-          name: Build & Push Docker to Private ECR
-          services:
-            - docker
+          name: Install Docker CLI + AWS CLI
           script:
-            # Install Docker CLI, bash, curl, unzip, python3
-            - apt-get update && apt-get install -y docker.io curl unzip python3 python3-pip bash
+            # Install dependencies
+            - apt-get update && apt-get install -y curl unzip python3 python3-pip bash
 
-            # Verify Docker
+            # Install Docker CLI (static binary, no service)
+            - curl -fsSL https://download.docker.com/linux/static/stable/x86_64/docker-24.0.5.tgz -o docker.tgz
+            - tar xzvf docker.tgz
+            - mv docker/docker /usr/local/bin/
             - docker --version
 
             # Install AWS CLI v2
@@ -19,7 +20,6 @@ pipelines:
             - unzip awscliv2.zip
             - ./aws/install
             - export PATH=$PATH:/usr/local/bin
-            - which aws
             - aws --version
 
             # Export AWS credentials from Bitbucket repo variables
