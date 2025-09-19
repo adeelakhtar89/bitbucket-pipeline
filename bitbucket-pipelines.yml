@@ -4,67 +4,78 @@ pipelines:
   branches:
     main:
       - step:
-          name: Build & Push to ECR
+          name: Build & Push to Private ECR
           services:
             - docker
           script:
-            # Install necessary tools: AWS CLI v2, unzip, curl
+            # Install AWS CLI v2
             - apt-get update && apt-get install -y unzip curl
             - curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
             - unzip awscliv2.zip
             - ./aws/install --update
 
-            # Configure AWS credentials from Bitbucket repo variables
+            # Export AWS credentials
             - export AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID
             - export AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY
             - export AWS_DEFAULT_REGION=$AWS_DEFAULT_REGION
             - export AWS_ACCOUNT_ID=$AWS_ACCOUNT_ID
 
-            # Login to ECR
-            - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+            # Login to private ECR
+            - aws ecr get-login-password --region $AWS_DEFAULT_REGION | \
+              docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
 
-            # Build Docker image with commit hash tag
+            # Build Docker image
             - docker build -t adeel-repo:$BITBUCKET_COMMIT .
 
-            # Tag images for ECR
+            # Tag image for private ECR
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker tag adeel-repo:$BITBUCKET_COMMIT $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
-            # Push images to ECR
+            # Push images
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
             - docker push $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:latest
 
       - step:
           name: Deploy to EC2
           script:
-            # Install SSH client for ssh-keyscan
-            - apt-get update && apt-get install -y openssh-client unzip curl
+            # Install SSH client and netcat
+            - apt-get update && apt-get install -y openssh-client unzip curl netcat
+
+            # Debug: check EC2_HOST
+            - echo "EC2_HOST='$EC2_HOST'"
+            - if [ -z "$EC2_HOST" ]; then echo "EC2_HOST is not set"; exit 1; fi
 
             # Setup SSH key
             - mkdir -p ~/.ssh
             - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
             - chmod 600 ~/.ssh/id_rsa
 
-            # Add EC2 host to known_hosts
-            - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
+            # Add EC2 host to known_hosts if reachable
+            - |
+              if nc -z $EC2_HOST 22; then
+                ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
+              else
+                echo "Warning: EC2 host not reachable for ssh-keyscan, skipping known_hosts update"
+              fi
 
             # Deploy on remote EC2
             - |
-              ssh $EC2_USER@$EC2_HOST << 'EOF'
+              ssh -o StrictHostKeyChecking=no $EC2_USER@$EC2_HOST << EOF
                 set -e
 
-                # Login to ECR
-                aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+                # Login to private ECR
+                aws ecr get-login-password --region $AWS_DEFAULT_REGION | \
+                  docker login --username AWS --password-stdin $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
 
                 # Remove old container if exists
                 docker rm -f node-app || true
 
                 # Pull latest image
-                docker pull $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+                docker pull $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
 
                 # Run container
                 docker run -d --name node-app --pull always --restart unless-stopped \
                   -p 80:3000 \
                   -e NODE_ENV=production \
-                  $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/my-node-app:$BITBUCKET_COMMIT
+                  $AWS_ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com/adeel-repo:$BITBUCKET_COMMIT
               EOF
