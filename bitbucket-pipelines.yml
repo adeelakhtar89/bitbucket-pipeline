@@ -1,4 +1,5 @@
-image: docker:24.0.5  # Docker CLI + daemon
+image: mesosphere/aws-cli-docker:latest
+
 
 pipelines:
   branches:
