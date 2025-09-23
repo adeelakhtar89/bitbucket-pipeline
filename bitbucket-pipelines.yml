@@ -25,16 +25,11 @@ pipelines:
 
           # Update EC2 service (forces new deployment with latest image)
           
-          
-
-
-  pipelines:
-    default:
     - step:
-        name: Deploy to EC2
-        services:
+         name: Deploy to EC2
+         services:
           - docker
-        script:
+         script:
           # Install SSH client (for ssh-keyscan, ssh)
           - yum install -y openssh-clients
 
