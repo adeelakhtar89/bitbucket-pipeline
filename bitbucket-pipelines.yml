@@ -3,14 +3,14 @@ image: amazon/aws-cli:2.13.14
 pipelines:
   default:
     - step:
-        name: Build & Push to ECR
+        name: Build and Deploy to ECS
         services:
           - docker
         script:
           # Install AWS CLI
           - apt-get update && apt-get install -y awscli
 
-          # Authenticate Docker to ECR Public
+          # Authenticate Docker to ECR
           - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
           # Build Docker image
@@ -22,32 +22,37 @@ pipelines:
           # Push image
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
 
+          # Update EC2 service (forces new deployment with latest image)
+          
+          
     - step:
         name: Deploy to EC2
         script:
-          # Setup SSH
+          - apt-get update && apt-get install -y openssh-client
+
+      # Setup SSH
           - mkdir -p ~/.ssh
           - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
           - chmod 600 ~/.ssh/id_rsa
           - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
 
-          # SSH into EC2 and deploy
+      # SSH into EC2 and deploy
           - |
-            ssh $EC2_USER@$EC2_HOST << 'EOF'
-              set -e
-              echo "=== Login to ECR Public ==="
-              aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+           ssh $EC2_USER@$EC2_HOST << 'EOF'
+            set -e
+            echo "Login to ECR..."
+           aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
-              echo "=== Stop old container if running ==="
-              docker stop node-app || true
-              docker rm node-app || true
+            echo "Stop old container..."
+            docker stop node-app || true
+            docker rm node-app || true
 
-              echo "=== Pull latest image ==="
-              docker pull public.ecr.aws/w5p7t8r2/my-node-app:latest
+           echo "Pull new image..."
+           docker pull public.ecr.aws/w5p7t8r2/my-node-app:latest
 
-              echo "=== Run new container ==="
-              docker run -d --name node-app --restart unless-stopped \
-                -p 80:3000 \
-                -e NODE_ENV=production \
-                public.ecr.aws/w5p7t8r2/my-node-app:latest
-            EOF
+           echo "Run new container..."
+            docker run -d --name node-app --restart unless-stopped \
+            -p 80:3000 \
+            -e NODE_ENV=production \
+            public.ecr.aws/w5p7t8r2/my-node-app:latest
+           EOF
