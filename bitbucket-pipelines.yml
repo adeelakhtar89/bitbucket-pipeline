@@ -1,48 +1,45 @@
-image: amazon/aws-cli:2.13.14
-
+image: atlassian/default-image:3
 
 pipelines:
   default:
     - step:
-        name: Build and Deploy to ECS
+        name: Build & Push Docker Image
         services:
           - docker
         script:
-          # Install AWS CLI
+          - echo "=== Installing AWS CLI ==="
           - apt-get update && apt-get install -y awscli
 
-          # Authenticate Docker to ECR
-          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+          - echo "=== Login to Public ECR ==="
+          - aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
-          # Build Docker image
+          - echo "=== Build Docker Image ==="
           - docker build -t my-node-app .
 
-          # Tag image
+          - echo "=== Tag Docker Image ==="
           - docker tag my-node-app:latest public.ecr.aws/w5p7t8r2/my-node-app:latest
 
-          # Push image
+          - echo "=== Push Docker Image ==="
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
 
-          # Update EC2 service (forces new deployment with latest image)
-          
     - step:
-         name: Deploy to EC2
-         services:
-          - docker
-         script:
-          # Install SSH client (for ssh-keyscan, ssh)
-          - yum install -y openssh-clients
+        name: Deploy to EC2
+        script:
+          - echo "=== Install SSH Client ==="
+          - apt-get update && apt-get install -y openssh-client
 
-          # Setup SSH
+          - echo "=== Setup SSH ==="
           - mkdir -p ~/.ssh
           - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
           - chmod 600 ~/.ssh/id_rsa
           - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
 
-          # SSH into EC2 and deploy
+          - echo "=== Deploying on EC2 ==="
           - |
             ssh $EC2_USER@$EC2_HOST << 'EOF'
               set -e
+
               echo "=== AWS CLI Version ==="
               aws --version
 
@@ -50,11 +47,11 @@ pipelines:
               aws ecr-public get-login-password --region us-east-1 \
                 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
-              echo "=== Stop old container ==="
+              echo "=== Stop old container if exists ==="
               docker stop node-app || true
               docker rm node-app || true
 
-              echo "=== Pull new image ==="
+              echo "=== Pull latest image ==="
               docker pull public.ecr.aws/w5p7t8r2/my-node-app:latest
 
               echo "=== Run new container ==="
@@ -63,4 +60,3 @@ pipelines:
                 -e NODE_ENV=production \
                 public.ecr.aws/w5p7t8r2/my-node-app:latest
             EOF
-
