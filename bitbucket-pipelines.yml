@@ -7,12 +7,11 @@ pipelines:
         services:
           - docker
         script:
-          - echo "=== Installing AWS CLI ==="
+          - echo "=== Install AWS CLI ==="
           - apt-get update && apt-get install -y awscli
 
           - echo "=== Login to Public ECR ==="
-          - aws ecr-public get-login-password --region us-east-1 \
-            | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
           - echo "=== Build Docker Image ==="
           - docker build -t my-node-app .
@@ -26,7 +25,7 @@ pipelines:
     - step:
         name: Deploy to EC2
         script:
-          - echo "=== Install SSH Client ==="
+          - echo "=== Install SSH client ==="
           - apt-get update && apt-get install -y openssh-client
 
           - echo "=== Setup SSH ==="
@@ -44,10 +43,9 @@ pipelines:
               aws --version
 
               echo "=== Login to Public ECR ==="
-              aws ecr-public get-login-password --region us-east-1 \
-                | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+              aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
-              echo "=== Stop old container if exists ==="
+              echo "=== Stop old container ==="
               docker stop node-app || true
               docker rm node-app || true
 
