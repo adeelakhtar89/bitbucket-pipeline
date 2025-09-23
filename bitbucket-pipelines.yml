@@ -14,8 +14,8 @@ pipelines:
           - docker tag my-node-app:latest public.ecr.aws/w5p7t8r2/my-node-app:latest
 
           - echo "=== Login to Public ECR ==="
-          - aws ecr-public get-login-password --region us-east-1 \
-            | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+
 
           - echo "=== Push Docker Image ==="
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
