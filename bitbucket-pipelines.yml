@@ -24,9 +24,9 @@ pipelines:
         name: Deploy to EC2
         script:
           - echo "=== Install SSH client ==="
-          - yum install -y openssh-clients
+          - yum install -y openssh-clients || apt-get install -y openssh-client
 
-          - echo "=== Setup SSH ==="
+          - echo "=== Setup SSH Key ==="
           - mkdir -p ~/.ssh
           - chmod 700 ~/.ssh
           - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
@@ -41,9 +41,11 @@ pipelines:
             ssh $EC2_USER@$EC2_HOST << 'EOF'
               set -e
 
+              echo "=== AWS CLI Version ==="
+              aws --version
+
               echo "=== Login to Public ECR ==="
               aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
-
 
               echo "=== Stop old container ==="
               docker stop node-app || true
