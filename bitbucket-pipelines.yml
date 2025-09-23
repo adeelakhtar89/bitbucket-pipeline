@@ -1,6 +1,5 @@
 image: amazon/aws-cli:2.13.14
 
-
 pipelines:
   default:
     - step:
@@ -8,17 +7,15 @@ pipelines:
         services:
           - docker
         script:
-          - echo "=== Install AWS CLI ==="
-          - apt-get update && apt-get install -y awscli
-
-          - echo "=== Login to Public ECR ==="
-          - aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
-
           - echo "=== Build Docker Image ==="
           - docker build -t my-node-app .
 
           - echo "=== Tag Docker Image ==="
           - docker tag my-node-app:latest public.ecr.aws/w5p7t8r2/my-node-app:latest
+
+          - echo "=== Login to Public ECR ==="
+          - aws ecr-public get-login-password --region us-east-1 \
+            | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
           - echo "=== Push Docker Image ==="
           - docker push public.ecr.aws/w5p7t8r2/my-node-app:latest
@@ -27,24 +24,26 @@ pipelines:
         name: Deploy to EC2
         script:
           - echo "=== Install SSH client ==="
-          - apt-get update && apt-get install -y openssh-client
+          - yum install -y openssh-clients
 
           - echo "=== Setup SSH ==="
           - mkdir -p ~/.ssh
+          - chmod 700 ~/.ssh
           - echo "$EC2_SSH_KEY" > ~/.ssh/id_rsa
           - chmod 600 ~/.ssh/id_rsa
-          - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
 
-          - echo "=== Deploying on EC2 ==="
+          - echo "=== Add EC2 host to known_hosts ==="
+          - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
+          - chmod 644 ~/.ssh/known_hosts
+
+          - echo "=== Deploying to EC2 ==="
           - |
             ssh $EC2_USER@$EC2_HOST << 'EOF'
               set -e
 
-              echo "=== AWS CLI Version ==="
-              aws --version
-
               echo "=== Login to Public ECR ==="
-              aws ecr-public get-login-password --region us-east-1 | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
+              aws ecr-public get-login-password --region us-east-1 \
+                | docker login --username AWS --password-stdin public.ecr.aws/w5p7t8r2
 
               echo "=== Stop old container ==="
               docker stop node-app || true
